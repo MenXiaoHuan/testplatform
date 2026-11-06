@@ -33,11 +33,32 @@ import org.springframework.stereotype.Service;
  * </ul>
  *
  * <p>clone 输出会交给 PREPARING 阶段日志，并对常见凭据做脱敏。
+ *
+ * <p>clone 因网络抖动失败（TLS 中断、连接超时、DNS 解析失败等）时按指数退避自动重试；
+ * 认证失败、分支不存在等非网络错误不重试，直接失败。
  */
 @Service
 public class RunnerWorkspaceServiceImpl implements RunnerWorkspaceService {
     private static final Logger log = LoggerFactory.getLogger(RunnerWorkspaceServiceImpl.class);
     private static final long MAX_CLONE_LOG_BYTES = 256L * 1024;
+    /** clone 瞬时网络故障的最大尝试次数（含首次） */
+    private static final int CLONE_MAX_ATTEMPTS = 3;
+    /** clone 重试的指数退避基数（毫秒） */
+    private static final long CLONE_RETRY_BACKOFF_MILLIS = 2000L;
+    /** 可重试的网络类错误特征（小写匹配） */
+    private static final List<String> TRANSIENT_CLONE_ERROR_MARKERS = List.of(
+            "gnutls recv error",
+            "tls connection was non-properly terminated",
+            "the remote end hung up unexpectedly",
+            "rpc failed",
+            "connection reset",
+            "connection timed out",
+            "operation timed out",
+            "could not resolve host",
+            "failed to connect",
+            "early eof",
+            "http/2 stream",
+            "git clone timed out");
     private static final String AUTH_PUBLIC = "PUBLIC";
     private static final String AUTH_HTTPS_TOKEN = "HTTPS_TOKEN";
     private static final String AUTH_SSH_KEY = "SSH_KEY";
@@ -70,38 +91,15 @@ public class RunnerWorkspaceServiceImpl implements RunnerWorkspaceService {
             deleteWorkspace(taskWorkspace);
 
             cloneLog = Files.createTempFile("platform-git-clone-", ".log");
-            ProcessBuilder processBuilder = new ProcessBuilder(
-                    buildCloneCommand(repository.getGitUrl(), safeBranch, taskWorkspace));
-            processBuilder.redirectErrorStream(true);
-            processBuilder.redirectOutput(cloneLog.toFile());
-            configureEnvironment(processBuilder.environment(), repository);
-
             String authType = normalizeAuthType(repository.getAuthType());
             if (AUTH_HTTPS_TOKEN.equals(authType)) {
                 askPassFile = createAskPassScript();
-                processBuilder.environment().put("GIT_ASKPASS", askPassFile.toString());
-                processBuilder.environment().put("GIT_ASKPASS_REQUIRE", "force");
-                processBuilder.environment().put("GIT_USERNAME",
-                        defaultIfBlank(repository.getCredentialUsername(), "x-access-token"));
-                processBuilder.environment().put("GIT_PASSWORD", decryptSecret(repository));
             } else if (AUTH_SSH_KEY.equals(authType)) {
                 sshKeyFile = createSshKeyFile(decryptSecret(repository));
-                processBuilder.environment().put("GIT_SSH_COMMAND", buildSshCommand(sshKeyFile));
             }
 
-            Process process = processBuilder.start();
-            boolean finished = process.waitFor(cloneTimeoutSeconds, TimeUnit.SECONDS);
-            if (!finished) {
-                process.destroyForcibly();
-                publishCloneOutput(cloneLog, logConsumer);
-                throw new IllegalStateException("Git clone timed out after " + cloneTimeoutSeconds + " seconds");
-            }
-            publishCloneOutput(cloneLog, logConsumer);
-            if (process.exitValue() != 0) {
-                throw new IllegalStateException("Git clone failed with exit code "
-                        + process.exitValue() + ": " + readTail(cloneLog));
-            }
-            return taskWorkspace;
+            return cloneWithRetry(repository, safeBranch, taskWorkspace, cloneLog,
+                    askPassFile, sshKeyFile, logConsumer);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Git clone interrupted", exception);
@@ -111,6 +109,81 @@ public class RunnerWorkspaceServiceImpl implements RunnerWorkspaceService {
             deleteQuietly(cloneLog);
             deleteQuietly(askPassFile);
             deleteQuietly(sshKeyFile);
+        }
+    }
+
+    /**
+     * 执行 clone；遇到网络类瞬时错误时按指数退避重试，认证失败、分支不存在等错误立即抛出。
+     */
+    private Path cloneWithRetry(TestRepositoryEntity repository, String branch, Path taskWorkspace,
+                                Path cloneLog, Path askPassFile, Path sshKeyFile,
+                                Consumer<String> logConsumer) throws IOException, InterruptedException {
+        IllegalStateException lastFailure = null;
+        for (int attempt = 1; attempt <= CLONE_MAX_ATTEMPTS; attempt++) {
+            try {
+                runClone(repository, branch, taskWorkspace, cloneLog, askPassFile, sshKeyFile, logConsumer);
+                return taskWorkspace;
+            } catch (IllegalStateException failure) {
+                lastFailure = failure;
+                if (attempt >= CLONE_MAX_ATTEMPTS || !isTransientCloneFailure(failure.getMessage())) {
+                    throw failure;
+                }
+                long backoffMillis = CLONE_RETRY_BACKOFF_MILLIS * (1L << (attempt - 1));
+                writeLog(logConsumer, "Git clone 第 " + attempt + " 次失败，"
+                        + backoffMillis + "ms 后重试: " + SensitiveDataRedactor.redact(String.valueOf(failure.getMessage())));
+                deleteWorkspace(taskWorkspace);
+                Thread.sleep(backoffMillis);
+            }
+        }
+        throw lastFailure;
+    }
+
+    private void runClone(TestRepositoryEntity repository, String branch, Path taskWorkspace,
+                          Path cloneLog, Path askPassFile, Path sshKeyFile,
+                          Consumer<String> logConsumer) throws IOException, InterruptedException {
+        ProcessBuilder processBuilder = new ProcessBuilder(
+                buildCloneCommand(repository.getGitUrl(), branch, taskWorkspace));
+        processBuilder.redirectErrorStream(true);
+        processBuilder.redirectOutput(cloneLog.toFile());
+        configureEnvironment(processBuilder.environment(), repository);
+
+        String authType = normalizeAuthType(repository.getAuthType());
+        if (AUTH_HTTPS_TOKEN.equals(authType)) {
+            processBuilder.environment().put("GIT_ASKPASS", askPassFile.toString());
+            processBuilder.environment().put("GIT_ASKPASS_REQUIRE", "force");
+            processBuilder.environment().put("GIT_USERNAME",
+                    defaultIfBlank(repository.getCredentialUsername(), "x-access-token"));
+            processBuilder.environment().put("GIT_PASSWORD", decryptSecret(repository));
+        } else if (AUTH_SSH_KEY.equals(authType)) {
+            processBuilder.environment().put("GIT_SSH_COMMAND", buildSshCommand(sshKeyFile));
+        }
+
+        Process process = processBuilder.start();
+        boolean finished = process.waitFor(cloneTimeoutSeconds, TimeUnit.SECONDS);
+        if (!finished) {
+            process.destroyForcibly();
+            process.waitFor(5, TimeUnit.SECONDS);
+            publishCloneOutput(cloneLog, logConsumer);
+            throw new IllegalStateException("Git clone timed out after " + cloneTimeoutSeconds + " seconds");
+        }
+        publishCloneOutput(cloneLog, logConsumer);
+        if (process.exitValue() != 0) {
+            throw new IllegalStateException("Git clone failed with exit code "
+                    + process.exitValue() + ": " + readTail(cloneLog));
+        }
+    }
+
+    private boolean isTransientCloneFailure(String message) {
+        if (message == null) {
+            return false;
+        }
+        String normalized = message.toLowerCase(Locale.ROOT);
+        return TRANSIENT_CLONE_ERROR_MARKERS.stream().anyMatch(normalized::contains);
+    }
+
+    private void writeLog(Consumer<String> logConsumer, String message) {
+        if (logConsumer != null) {
+            logConsumer.accept(message);
         }
     }
 
