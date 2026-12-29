@@ -221,7 +221,7 @@ docker compose -f docker-compose.prod.yml exec mysql \
 
 ```
 testplatform/
-├── playwright-platform-server/       # Spring Boot 后端
+├── test-platform-server/       # Spring Boot 后端
 │   ├── src/main/java/.../platform/
 │   │   ├── ai/                       # AI Agent 模块
 │   │   │   ├── config/               # ReactAgent / DeepSeek / SystemPrompt 配置
@@ -261,7 +261,7 @@ testplatform/
 │       ├── patrol/patrol.js           # 巡页执行脚本（入口/补充状态快照 / 前置执行 / 用例执行 / 证据采集）
 │       └── db/migration/              # Flyway 迁移（V1~V37）
 │
-├── playwright-platform-web/          # Vue 3 前端
+├── test-platform-web/          # Vue 3 前端
 │   ├── src/
 │   │   ├── views/                     # 页面
 │   │   │   ├── auth/                  # 登录 / 注册
@@ -314,11 +314,11 @@ testplatform/
 
 ```bash
 # 后端（Maven + JaCoCo）
-cd playwright-platform-server
+cd test-platform-server
 mvn test
 
 # 前端（Vitest + Coverage）
-cd playwright-platform-web
+cd test-platform-web
 npm ci
 npm test -- --coverage
 npm run build

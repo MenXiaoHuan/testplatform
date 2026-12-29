@@ -1,4 +1,4 @@
--- MySQL bootstrap schema for playwright-platform-server.
+-- MySQL bootstrap schema for test-platform-server.
 -- Usage:
 --   mysql -u root -p < SCHEMA_OVERVIEW.sql
 --

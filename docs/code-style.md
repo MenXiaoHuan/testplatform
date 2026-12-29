@@ -1,6 +1,6 @@
 # 代码编写规范
 
-> 适用范围：`playwright-platform-server`（Spring Boot）与 `playwright-platform-web`（Vue 3）。
+> 适用范围：`test-platform-server`（Spring Boot）与 `test-platform-web`（Vue 3）。
 > 目标：让不同开发者、不同 AI 产出的代码在结构、命名、错误处理、验证方式上保持一致，减少「能跑但风格各异」的维护成本。
 > 本规范是**强制约定**，除特别说明外均适用于新增代码；修改存量代码时至少保证不引入不一致。
 

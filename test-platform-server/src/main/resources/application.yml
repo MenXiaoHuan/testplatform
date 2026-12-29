@@ -2,7 +2,7 @@
 spring:
   # === 应用名称 ===
   application:
-    name: playwright-platform-server
+    name: test-platform-server
 
   # === 数据源配置（MySQL 数据库） ===
   datasource:
@@ -86,7 +86,7 @@ platform:
 
   # === 测试运行器配置（仅 Docker Runner） ===
   runner:
-    workspace-root: ${PLATFORM_RUNNER_WORKSPACE_ROOT:${java.io.tmpdir}/playwright-platform/workspaces}
+    workspace-root: ${PLATFORM_RUNNER_WORKSPACE_ROOT:${java.io.tmpdir}/test-platform/workspaces}
     host-workspace-root: ${PLATFORM_RUNNER_HOST_WORKSPACE_ROOT:${platform.runner.workspace-root}}
     git-clone-timeout-seconds: ${PLATFORM_RUNNER_GIT_CLONE_TIMEOUT_SECONDS:120}
     max-log-bytes: ${PLATFORM_RUNNER_MAX_LOG_BYTES:52428800}

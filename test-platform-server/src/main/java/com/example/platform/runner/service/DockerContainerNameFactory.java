@@ -21,7 +21,7 @@ public class DockerContainerNameFactory {
      *
      * @param taskId    任务 ID
      * @param stageName 阶段名称，为 null 或空时使用默认值 "stage"
-     * @return 格式如 "playwright-platform-task-{id}-{stage}-{random}" 的容器名称
+     * @return 格式如 "test-platform-task-{id}-{stage}-{random}" 的容器名称
      */
     public String create(Long taskId, String stageName) {
         // 规范化阶段名称：空值使用默认值，小写转换，非法字符替换为连字符
@@ -30,7 +30,7 @@ public class DockerContainerNameFactory {
                 : stageName.toLowerCase().replaceAll("[^a-z0-9_.-]", "-");
         // 生成 36 进制随机后缀（0-9a-z），保证唯一性
         String suffix = Long.toUnsignedString(RANDOM.nextLong(), 36);
-        String name = "playwright-platform-task-" + taskId + "-" + stage + "-" + suffix;
+        String name = "test-platform-task-" + taskId + "-" + stage + "-" + suffix;
         // 截断过长的名称（Docker 限制 128 字符）
         return name.length() <= 128 ? name : name.substring(0, 128);
     }

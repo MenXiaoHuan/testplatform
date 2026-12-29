@@ -133,7 +133,7 @@ class ApplicationConfigurationTest {
 
     @Test
     void shouldProxyApiRequestsFromProductionWebContainer() throws IOException {
-        String nginxConfig = Files.readString(Path.of("../playwright-platform-web/nginx.conf"));
+        String nginxConfig = Files.readString(Path.of("../test-platform-web/nginx.conf"));
 
         assertThat(nginxConfig).contains("location /api/");
         assertThat(nginxConfig).contains("proxy_pass http://server:8080;");

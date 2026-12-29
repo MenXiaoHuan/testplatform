@@ -521,8 +521,8 @@ class TaskExecutionServiceTest {
     @Test
     void shouldAlwaysCreateDockerRunnerCommandExecutor() {
         RunnerProperties runnerProperties = new RunnerProperties();
-        runnerProperties.setWorkspaceRoot(Path.of("/tmp/playwright-platform/workspaces"));
-        runnerProperties.setHostWorkspaceRoot(Path.of("/tmp/playwright-platform/workspaces"));
+        runnerProperties.setWorkspaceRoot(Path.of("/tmp/test-platform/workspaces"));
+        runnerProperties.setHostWorkspaceRoot(Path.of("/tmp/test-platform/workspaces"));
         RunnerCommandExecutorConfig config = new RunnerCommandExecutorConfig();
 
         RunnerCommandExecutor executor = config.runnerCommandExecutor(runnerProperties, new DockerRunnerProperties());

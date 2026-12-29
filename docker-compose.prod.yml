@@ -60,7 +60,7 @@ services:
 
   server:
     build:
-      context: ./playwright-platform-server
+      context: ./test-platform-server
       dockerfile: Dockerfile
     depends_on:
       mysql:
@@ -116,7 +116,7 @@ services:
 
   web:
     build:
-      context: ./playwright-platform-web
+      context: ./test-platform-web
       dockerfile: Dockerfile
     depends_on:
       - server

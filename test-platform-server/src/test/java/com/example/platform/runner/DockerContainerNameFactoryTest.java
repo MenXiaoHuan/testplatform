@@ -12,7 +12,7 @@ class DockerContainerNameFactoryTest {
 
         String name = factory.create(101L, "INSTALL");
 
-        assertThat(name).startsWith("playwright-platform-task-101-install-");
+        assertThat(name).startsWith("test-platform-task-101-install-");
         assertThat(name).matches("[a-z0-9][a-z0-9_.-]+");
         assertThat(name.length()).isLessThanOrEqualTo(128);
     }

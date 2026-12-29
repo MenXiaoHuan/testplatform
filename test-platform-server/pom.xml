@@ -9,9 +9,9 @@
     <relativePath/>
   </parent>
   <groupId>com.example</groupId>
-  <artifactId>playwright-platform-server</artifactId>
+  <artifactId>test-platform-server</artifactId>
   <version>0.0.1-SNAPSHOT</version>
-  <name>playwright-platform-server</name>
+  <name>test-platform-server</name>
   <description>Standalone Playwright execution platform backend</description>
   <properties>
     <java.version>21</java.version>

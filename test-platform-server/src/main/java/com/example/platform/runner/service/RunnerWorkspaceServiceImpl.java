@@ -72,7 +72,7 @@ public class RunnerWorkspaceServiceImpl implements RunnerWorkspaceService {
         this.runnerProperties = runnerProperties;
         this.credentialCipher = credentialCipher;
         this.workspaceRoot = runnerProperties.getWorkspaceRoot() == null
-                ? Path.of(System.getProperty("java.io.tmpdir"), "playwright-platform", "workspaces")
+                ? Path.of(System.getProperty("java.io.tmpdir"), "test-platform", "workspaces")
                 : runnerProperties.getWorkspaceRoot();
         this.cloneTimeoutSeconds = Math.max(10, runnerProperties.getGitCloneTimeoutSeconds());
     }

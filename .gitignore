@@ -7,12 +7,12 @@ node_modules/
 dist/
 dist-ssr/
 *.local
-playwright-platform-web/coverage/
+test-platform-web/coverage/
 
 # Java / backend
 /target/
 .mvn/
-playwright-platform-server/target/
+test-platform-server/target/
 
 # Editor / IDE
 .idea/

@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: playwright-platform-server
+        working-directory: test-platform-server
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -30,7 +30,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: backend-coverage
-          path: playwright-platform-server/target/site/jacoco/
+          path: test-platform-server/target/site/jacoco/
           retention-days: 7
 
   frontend:
@@ -38,7 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: playwright-platform-web
+        working-directory: test-platform-web
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -48,7 +48,7 @@ jobs:
         with:
           node-version: '20'
           cache: npm
-          cache-dependency-path: playwright-platform-web/package-lock.json
+          cache-dependency-path: test-platform-web/package-lock.json
 
       - name: Install frontend dependencies
         run: npm ci
@@ -61,7 +61,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: frontend-coverage
-          path: playwright-platform-web/coverage/
+          path: test-platform-web/coverage/
           retention-days: 7
 
       - name: Build frontend

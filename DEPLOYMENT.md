@@ -173,8 +173,8 @@ docker compose up -d --build
 
 ```bash
 # 先手动启动 MySQL / Redis / MinIO，然后导出 .env 变量
-cd playwright-platform-server && mvn spring-boot:run -Dspring-boot.run.profiles=dev
-cd playwright-platform-web && npm ci && npm run dev
+cd test-platform-server && mvn spring-boot:run -Dspring-boot.run.profiles=dev
+cd test-platform-web && npm ci && npm run dev
 ```
 
 ---
@@ -498,7 +498,7 @@ docker compose -f docker-compose.prod.yml logs server | grep -E "MySQL|Redis|Min
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: playwright-server
+  name: test-server
 spec:
   replicas: 1  # ⚠️ 当前单实例；多实例见第 13 节
   template:
@@ -509,7 +509,7 @@ spec:
         fsGroup: 999  # 宿主机 docker 组 GID
       containers:
       - name: server
-        image: your-registry/playwright-server:latest
+        image: your-registry/test-server:latest
         ports:
         - containerPort: 8080
         env:
@@ -554,15 +554,15 @@ spec:
 
 ```bash
 # 1) push 镜像到你的 registry
-docker build -t your-registry/playwright-server:latest ./playwright-platform-server
-docker build -t your-registry/playwright-web:latest ./playwright-platform-web
-docker push your-registry/playwright-server:latest
-docker push your-registry/playwright-web:latest
+docker build -t your-registry/test-server:latest ./test-platform-server
+docker build -t your-registry/test-web:latest ./test-platform-web
+docker push your-registry/test-server:latest
+docker push your-registry/test-web:latest
 
 # 2) 创建命名空间和 Secret
-kubectl create namespace playwright-platform
+kubectl create namespace test-platform
 kubectl create secret generic platform-secret \
-  --namespace playwright-platform \
+  --namespace test-platform \
   --from-literal=PLATFORM_DB_PASSWORD=xxx \
   --from-literal=PLATFORM_REDIS_PASSWORD=xxx \
   --from-literal=PLATFORM_MINIO_SECRET_KEY=xxx \
@@ -577,9 +577,9 @@ kubectl apply -f k8s/web.yaml
 kubectl apply -f k8s/ingress.yaml
 
 # 4) 验证
-kubectl get pods -n playwright-platform
-kubectl get svc -n playwright-platform
-kubectl describe ingress -n playwright-platform
+kubectl get pods -n test-platform
+kubectl get svc -n test-platform
+kubectl describe ingress -n test-platform
 ```
 
 ### 6.6 其他 K8s 注意事项
@@ -838,11 +838,11 @@ jobs:
     - uses: actions/checkout@v4
     - name: Backend Test
       run: |
-        cd playwright-platform-server
+        cd test-platform-server
         mvn test -B
     - name: Frontend Test + Build
       run: |
-        cd playwright-platform-web
+        cd test-platform-web
         npm ci && npm test && npm run build
 
   build-and-push:
@@ -854,16 +854,16 @@ jobs:
       run: echo "${{ secrets.REGISTRY_PASSWORD }}" | docker login ${{ secrets.REGISTRY }} -u ${{ secrets.REGISTRY_USERNAME }} --password-stdin
     - name: Build and Push Server
       run: |
-        docker build -t ${{ secrets.REGISTRY }}/playwright-server:${{ github.sha }} ./playwright-platform-server
-        docker push ${{ secrets.REGISTRY }}/playwright-server:${{ github.sha }}
-        docker tag ${{ secrets.REGISTRY }}/playwright-server:${{ github.sha }} ${{ secrets.REGISTRY }}/playwright-server:latest
-        docker push ${{ secrets.REGISTRY }}/playwright-server:latest
+        docker build -t ${{ secrets.REGISTRY }}/test-server:${{ github.sha }} ./test-platform-server
+        docker push ${{ secrets.REGISTRY }}/test-server:${{ github.sha }}
+        docker tag ${{ secrets.REGISTRY }}/test-server:${{ github.sha }} ${{ secrets.REGISTRY }}/test-server:latest
+        docker push ${{ secrets.REGISTRY }}/test-server:latest
     - name: Build and Push Web
       run: |
-        docker build -t ${{ secrets.REGISTRY }}/playwright-web:${{ github.sha }} ./playwright-platform-web
-        docker push ${{ secrets.REGISTRY }}/playwright-web:${{ github.sha }}
-        docker tag ${{ secrets.REGISTRY }}/playwright-web:${{ github.sha }} ${{ secrets.REGISTRY }}/playwright-web:latest
-        docker push ${{ secrets.REGISTRY }}/playwright-web:latest
+        docker build -t ${{ secrets.REGISTRY }}/test-web:${{ github.sha }} ./test-platform-web
+        docker push ${{ secrets.REGISTRY }}/test-web:${{ github.sha }}
+        docker tag ${{ secrets.REGISTRY }}/test-web:${{ github.sha }} ${{ secrets.REGISTRY }}/test-web:latest
+        docker push ${{ secrets.REGISTRY }}/test-web:latest
 
   deploy:
     needs: build-and-push
@@ -912,9 +912,9 @@ push / PR
 ### 11.2 镜像版本策略
 
 ```
-playwright-server:latest     ← 最新稳定，自动部署用
-playwright-server:v1.0.0     ← 语义化版本，回滚用
-playwright-server:main-abc123 ← feature branch CI 产出
+test-server:latest     ← 最新稳定，自动部署用
+test-server:v1.0.0     ← 语义化版本，回滚用
+test-server:main-abc123 ← feature branch CI 产出
 ```
 
 **生产部署只用 semver tag**，禁止用 `latest` 做生产部署（`latest` 不可复现）。
@@ -969,11 +969,11 @@ docker compose -f docker-compose.prod.yml up -d --build --no-deps web
 **Rolling Update Deployment**（已内置）：
 
 ```bash
-kubectl set image deployment/playwright-server \
-  server=your-registry/playwright-server:v1.1.0
+kubectl set image deployment/test-server \
+  server=your-registry/test-server:v1.1.0
 
 # 查看滚动状态
-kubectl rollout status deployment/playwright-server
+kubectl rollout status deployment/test-server
 # 自动：新 Pod ready → 旧 Pod terminate → 零中断
 ```
 

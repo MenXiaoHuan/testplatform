@@ -167,7 +167,7 @@ services:
 
   server:
     build:
-      context: ./playwright-platform-server
+      context: ./test-platform-server
       dockerfile: Dockerfile.dev
     depends_on:
       mysql:
@@ -219,14 +219,14 @@ services:
     ports:
       - "${PLATFORM_SERVER_HOST_PORT:?Set PLATFORM_SERVER_HOST_PORT in .env}:8080"
     volumes:
-      - ./playwright-platform-server:/workspace
+      - ./test-platform-server:/workspace
       - /var/run/docker.sock:/var/run/docker.sock
       - ${PLATFORM_RUNNER_HOST_WORKSPACE_ROOT:?Set PLATFORM_RUNNER_HOST_WORKSPACE_ROOT in .env}:${PLATFORM_RUNNER_WORKSPACE_ROOT:?Set PLATFORM_RUNNER_WORKSPACE_ROOT in .env}
       - maven-cache:/root/.m2
 
   web:
     build:
-      context: ./playwright-platform-web
+      context: ./test-platform-web
       dockerfile: Dockerfile.dev
     depends_on:
       - server
@@ -235,7 +235,7 @@ services:
     ports:
       - "${PLATFORM_WEB_HOST_PORT:?Set PLATFORM_WEB_HOST_PORT in .env}:5173"
     volumes:
-      - ./playwright-platform-web:/workspace
+      - ./test-platform-web:/workspace
       - web-node-modules:/workspace/node_modules
 
 volumes:
