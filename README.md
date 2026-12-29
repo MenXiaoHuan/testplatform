@@ -1,7 +1,6 @@
 # 易测（智能自动化测试平台）
 
-[![Java CI with Maven](https://github.com/MenXiaoHuan/testplatform/actions/workflows/backend-ci.yml/badge.svg)](https://github.com/MenXiaoHuan/testplatform/actions/workflows/backend-ci.yml)
-[![Node.js CI](https://github.com/MenXiaoHuan/testplatform/actions/workflows/frontend-ci.yml/badge.svg)](https://github.com/MenXiaoHuan/testplatform/actions/workflows/frontend-ci.yml)
+[![CI](https://github.com/MenXiaoHuan/testplatform/actions/workflows/ci.yml/badge.svg)](https://github.com/MenXiaoHuan/testplatform/actions/workflows/ci.yml)
 [![Coverage](https://img.shields.io/badge/coverage-progress-informational)](https://github.com/MenXiaoHuan/testplatform/actions)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-linux-docker-blue)](DEPLOYMENT.md)
@@ -289,8 +288,7 @@ testplatform/
 ├── docker-compose.prod.yml            # 单机生产编排
 ├── .env.example                       # 环境变量模板
 ├── .github/workflows/                 # CI
-│   ├── backend-ci.yml                 # Maven test + JaCoCo
-│   └── frontend-ci.yml                # npm test --coverage + build + audit
+│   └── ci.yml                         # backend：mvn test + JaCoCo；frontend：npm test --coverage + build + audit
 └── docs/
     ├── README.md                        # 文档导航（模块 playbook 索引）
     ├── requirements.md                  # 项目总体需求文档
