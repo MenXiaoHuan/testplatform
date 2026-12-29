@@ -6,9 +6,6 @@
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-linux-docker-blue)](DEPLOYMENT.md)
 
-> 面向 **Node.js / TypeScript / JavaScript `@playwright/test`** 项目的**一站式智能自动化测试平台**。
-> 覆盖 **UI 自动化测试**（含 LLM 驱动的巡页巡检，已完成）、**大模型评测**（Prompt 托管 / 目标接入 / 评测集 / 离线评测 / 在线监控已可用），未来扩展**性能测试**和**接口自动化**。
-
 ---
 
 ## ✨ 功能特性
@@ -43,7 +40,7 @@
 - **通用被评目标**：LLM API · HTTP Agent · 平台内置 Agent，适配器模式统一接口
 - **离线评测**：固定评测集批量跑批 · 多评分器叠加（精确匹配 / 规则匹配 / 关键词 / JSON Schema / LLM-as-Judge / Trace 快照）
 - **在线评测**：Langfuse 自动采集所有真实生产请求 → 基于 Trace 配置策略 + 自动评分 + 监控聚合（P50/P95 延迟 / Token / 自动评分分布）
-- **A/B 实验**：同一份 Prompt 的不同版本对比 · 跨 Target 对比 · 并行执行 · t 检验 p-value 显著性分析（后端能力已具备，前端页面规划中）
+- **A/B 实验**：同一份 Prompt 的不同版本对比 · 跨 Target 对比 · 配对设计并行执行 · 提示词版本强制注入 · 配对 t 检验（t 值 / p 值 / 95% 置信区间 / 效应量）显著性分析
 - **多租户并发**：双层并发限流 + per-Target 共享隔离 + 扫描抖动 + 三层 Judge 预算墙（日预算 → space 预算 → 分钟级 rateLimit）
 - **内置评测集**：MMLU / HumanEval / GSM8K / TruthfulQA 随平台启动自动同步，作为只读基线
 
@@ -82,7 +79,7 @@ flowchart TD
         Server -->|AgentTraceRecorder| Langfuse
     end
 
-    subgraph Eval[大模型评测 建设中]
+    subgraph Eval[大模型评测]
         Server -->|TargetAdapter| EvalTarget[LLM API / HTTP Agent / Builtin]
         Server -->|Langfuse SDK| Langfuse[Langfuse]
         EvalTarget -->|Prompt API| Server
@@ -178,6 +175,8 @@ docker compose -f docker-compose.prod.yml exec mysql \
 | 文档 | 内容 |
 |------|------|
 | [docs/README.md](docs/README.md) | 文档导航与维护约定 |
+| [docs/requirements.md](docs/requirements.md) | 项目总体需求文档：业务目标、角色权限、功能 / 非功能需求、数据与接口、验收标准 |
+| [docs/prototype-design.md](docs/prototype-design.md) | 原型图设计文档：全局规范、页面关系总览、26 个页面原型（界面关系图 + 真实截图）、关键交互流程 |
 | [docs/code-style.md](docs/code-style.md) | 前后端代码编写规范、Git 提交规范、AI 协作与完成定义 |
 | [docs/playbooks/](docs/playbooks/) | 各模块业务 playbook：业务场景、功能操作、规则限制、故障排查 |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | 本地开发、单机 / 分机 / K8s / 云托管部署、监控、备份与安全加固 |
@@ -196,6 +195,7 @@ docker compose -f docker-compose.prod.yml exec mysql \
 | 评测 - 被评目标 | [07-target.md](docs/playbooks/07-target.md) |
 | 评测 - 评测集 | [08-dataset.md](docs/playbooks/08-dataset.md) |
 | 评测 - 离线评测 | [09-offline-evaluation.md](docs/playbooks/09-offline-evaluation.md) |
+| 评测 - A/B 实验 | [13-ab-experiment.md](docs/playbooks/13-ab-experiment.md) |
 | 评测 - 在线监控 | [10-online-monitoring.md](docs/playbooks/10-online-monitoring.md) |
 | 平台运维 - 用户管理 | [11-platform-admin.md](docs/playbooks/11-platform-admin.md) |
 
@@ -234,7 +234,13 @@ testplatform/
 │   │   │   ├── output/               # OutputFormatFallbackService（四层兜底）
 │   │   │   ├── ModelCallTraceAspect  # AOP 拦截 ChatModel.call()
 │   │   │   └── ToolTraceAspect       # AOP 拦截 @Tool 方法
-│   │   ├── evaluation/                # 大模型评测（Prompt / 目标 / 评测集 / 离线 / 在线 / A-B）
+│   │   ├── evaluation/                # 大模型评测（Prompt / 目标 / 评测集 / 离线 / A-B / 在线）
+│   │   │   ├── prompt/                 # Prompt 托管与 Pull API
+│   │   │   ├── target/                 # 被评目标与 TargetAdapter
+│   │   │   ├── dataset/                # 评测集与用例
+│   │   │   ├── offline/                # 离线评测编排、评分器、并发护栏
+│   │   │   ├── abtest/                 # A/B 实验（配置 / 编排 / 配对 t 检验 / 接口）
+│   │   │   └── online/                 # 在线策略与监控聚合
 │   │   ├── admin/                     # 平台运维（超管用户管理 / 注册开关）
 │   │   ├── task/                      # 任务模块（核心）
 │   │   ├── patrol/                    # 巡页（场景 / 任务 / 规划 / 判定 / 模型配置 / 调度 / 保留）
@@ -263,6 +269,7 @@ testplatform/
 │   │   │   ├── scene/                 # 场景管理
 │   │   │   ├── task/                  # 任务列表 / 详情
 │   │   │   ├── patrol/                # 巡页列表 / 任务抽屉 / 模型配置
+│   │   │   ├── evaluation/            # Agent / Prompt / 评测集 / 离线任务 / A/B 实验 / 在线监控
 │   │   │   └── space/                 # 空间审批
 │   │   ├── components/ai/             # AiAssistantDialog（AI 对话框）
 │   │   ├── stores/                    # Pinia Store（auth · space · task · ai）
@@ -281,7 +288,10 @@ testplatform/
 │   └── frontend-ci.yml                # npm test --coverage + build + audit
 └── docs/
     ├── README.md                        # 文档导航（模块 playbook 索引）
+    ├── requirements.md                  # 项目总体需求文档
+    ├── prototype-design.md              # 原型图设计文档（页面原型 + 真实截图）
     ├── code-style.md                    # 前后端代码编写规范（人与 AI 共用）
+    ├── images/screenshots/              # 26 张页面截图（由原型图设计文档索引）
     └── playbooks/                       # 一个模块一份业务 playbook
         ├── 01-account-and-space.md      # 账号 / 空间 / 角色 / 审批
         ├── 02-repository.md             # 仓库接入与私有凭据
@@ -294,7 +304,8 @@ testplatform/
         ├── 09-offline-evaluation.md     # 离线评测
         ├── 10-online-monitoring.md      # 在线监控与策略
         ├── 11-platform-admin.md         # 用户管理与注册开关
-        └── 12-patrol.md                 # 巡页巡检 / 模型配置 / 审批 / 证据
+        ├── 12-patrol.md                 # 巡页巡检 / 模型配置 / 审批 / 证据
+        └── 13-ab-experiment.md          # A/B 实验 / 强制注入 / 配对 t 检验
 ```
 
 ---
@@ -326,7 +337,7 @@ npm run build
 | **已完成** | 巡页巡检（入口/补充入口快照 / 前置解析 / LLM 规划 / 覆盖率补全 / 风险审批 / 视觉判定 / 模型日志）| ✅ |
 | **已完成** | AI 智能助手（ReAct / Tools / Skills / Trace / SSE）| ✅ |
 | **已完成** | 平台基础（登录 / 权限 / Space / 审批）| ✅ |
-| **进行中** | **大模型评测**（Prompt 托管 / 目标接入 / 评测集 / 离线评测 / 在线监控已可用；A/B 前端与全量评分持续完善）| 🚧 |
+| **已完成** | 大模型评测（Prompt 托管 / 目标接入 / 评测集 / 离线评测 / A/B 实验 / 在线监控已可用；全量评分能力持续完善）| ✅ |
 | **规划中** | 性能测试 | 📋 |
 | **规划中** | 接口自动化 | 📋 |
 | **规划中** | K8s 多实例 + Runner 远程 DinD 调度 | 📋 |
@@ -369,7 +380,7 @@ npm run build
 | 项 | 内容 |
 |----|------|
 | 仓库 | https://github.com/MenXiaoHuan/testplatform |
-| 技术栈 | Vue 3 + Spring Boot 3.5 + Docker + Langfuse（建设中）|
+| 技术栈 | Vue 3 + Spring Boot 3.5 + Docker + Langfuse |
 | Runner | **只使用 Docker Runner**（无宿主机降级路径）|
 | 测试范围 | Node.js / TypeScript / JavaScript `@playwright/test` 项目 |
 | 状态 | 🟢 活跃开发 |

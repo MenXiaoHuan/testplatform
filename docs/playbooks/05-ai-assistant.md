@@ -1,15 +1,15 @@
-# Playbook · AI 智能助手
+# Playbook · 知知（AI 智能助手）
 
 ## 1. 业务定位
 
-AI 助手是基于 ReAct 循环的排障与咨询入口：它能读取当前空间的仓库、场景、任务与日志，按需调用工具，用结构化内容回答「任务为什么失败」「这个场景怎么配」等问题。
+知知是易测平台内置的、基于 ReAct 循环的排障与咨询入口：它能读取当前空间的仓库、场景、任务与日志，按需调用工具，用结构化内容回答「任务为什么失败」「这个场景怎么配」等问题。
 
 适用场景：
 
 - 失败任务根因分析（结合阶段日志与用例结果）
 - 场景 / 仓库配置咨询
 - 平台使用答疑（内置 skills 提供业务知识）
-- 评测结果与 Prompt 调试建议
+- 模型评测与 Prompt 相关概念答疑（基于内置技能文档，助手不读取评测结果或 Trace 数据）
 
 ## 2. 前置条件与权限
 
@@ -20,10 +20,10 @@ AI 助手是基于 ReAct 循环的排障与咨询入口：它能读取当前空�
 
 | 功能 | 操作 | 说明 |
 |------|------|------|
-| 打开助手 | 页面右下角悬浮按钮 | 全局可用，不离开当前页面 |
-| 快捷问题 | 对话框顶部推荐问题 | 一键填入常见排障问题 |
+| 打开助手 | 页面右下角悬浮按钮（知知头像） | 全局可用，不离开当前页面 |
+| 快捷问题 | 空会话欢迎区的三个按钮（平台业务介绍 / 列出已有仓库 / 列出已有场景） | 点击直接发送 |
 | 发送消息 | 输入框回车 / 发送按钮 | 流式返回，支持中途停止 |
-| 停止生成 | 生成中的「停止」按钮 | 中断当前 SSE 流 |
+| 停止生成 | 输入框右下角红色方形图标（无文字，仅生成中显示） | 中断当前 SSE 流并通知服务端终止会话，气泡显示「已中止生成」 |
 | 清空对话 | 对话框「清空」 | 重置当前会话上下文 |
 | 任务上下文分析 | 任务详情页「AI 分析」 | 自动携带任务、场景、阶段日志 |
 
@@ -31,17 +31,18 @@ AI 助手是基于 ReAct 循环的排障与咨询入口：它能读取当前空�
 
 | 规则 | 默认值 / 说明 |
 |------|--------------|
-| 单用户每日调用 | 50 次（`PLATFORM_AI_DAILY_LIMIT`） |
-| 全局并发 | 4 路（`PLATFORM_AI_MAX_CONCURRENT`） |
+| 单用户每日调用 | 50 次（`PLATFORM_AI_DAILY_LIMIT`，按用户+自然日 Redis 计数；Redis 不可用时放行） |
+| 全局并发 | 4 路（`PLATFORM_AI_MAX_CONCURRENT`），排队最多等 5 秒，超时提示「AI 助手当前繁忙，请稍后再试」 |
 | 单次对话模型调用 | 最多 20 次，超过熔断 |
 | 单次模型超时 | 60 秒，最多重试 2 次 |
-| 上下文压缩 | Token 超过上限 80% 或消息数超过 50 时触发；保留最近 3 条并摘要历史 |
-| 单条消息截断 | 4000 字符，超出部分截断 |
+| 上下文压缩 | 预估 Token 超过上限（8000）的 80% 或消息数超过 50 时触发；保留最近 3 条原文并对更早消息做摘要（优先 LLM 摘要，30 秒超时或失败时回退规则摘要）；超过 8000 时改为激进压缩 |
+| 单条消息截断 | 上下文压缩时单条消息超 4000 字符部分截断 |
+| 输入安全 | 单次输入上限 10000 字符（超出直接拒绝）；命中越狱/指令覆盖等模式会被拦截并提示「输入内容包含不安全的指令，请重新组织您的提问」 |
 | 输出格式 | sections-only 结构化块（heading / paragraph / list / code / quote / table） |
-| 内置工具 | TaskTool、SceneTool、RepositoryTool、LogPreprocessingTool |
+| 内置工具 | TaskTool、SceneTool、RepositoryTool、LogPreprocessingTool、LoadSkillContentTool（加载技能正文）、LoadSkillDocumentTool（加载技能子文档） |
 | Skills | 启动时只加载索引，模型判断需要时再加载正文（error-analysis / business-knowledge） |
 | 会话存储 | 本地会话缓存，默认 30 分钟过期；多实例部署需迁移到 Redis |
-| Trace | 全链路写入 Langfuse，可在「模型评测 → 在线监控」按 traceId 查看 |
+| Trace | 全链路异步写入 Langfuse（需配置 Langfuse），可在「模型评测 → 在线监控」按 traceId 查看；写入队列满（2000 条）或 Langfuse 故障时会静默丢弃 |
 
 ## 5. 典型流程：分析一个失败任务
 
@@ -64,6 +65,6 @@ AI 助手是基于 ReAct 循环的排障与咨询入口：它能读取当前空�
 
 ## 7. 相关接口与代码位置
 
-- 后端：`ai/controller/AgentController`、`ai/service/AgentService`、`ai/context/ContextCompressionService`、`ai/quota/AgentQuotaService`、`ai/tools/*`、`ai/trace/AgentTraceRecorder`
+- 后端：`ai/controller/AgentController`、`ai/service/AgentService`、`ai/session/ContextCompressionService`、`ai/AgentQuotaService`、`ai/AgentCallManager`、`ai/InputSanitizer`、`ai/tools/*`、`ai/trace/AgentTraceRecorder`
 - 前端：`components/ai/AiAssistantDialog.vue`、`stores/ai.ts`
 - 配置：`platform.ai.*`、`platform.deepseek.*`
