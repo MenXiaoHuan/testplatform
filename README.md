@@ -12,46 +12,51 @@
 
 ### 🔧 UI 自动化测试
 
-- **仓库管理**：Git 地址 / 私有仓库凭据（HTTPS Token · SSH Deploy Key · AES-256-GCM 加密）/ 安装命令 / 执行命令模板
-- **场景配置**：关联仓库 · 选择分支 / 浏览器 / 测试选择器 / 环境变量 / 可视化定时（每天 / 每周 / 每月 / 自定义，自动生成 Cron）
-- **Docker Runner**：短生命周期容器执行任务，隔离测试依赖 / 限制 CPU / 内存 / 网络，不污染宿主机
-- **异步任务编排**：手动触发 · 定时触发 · Agent 对话触发 · 任务取消 · 失败重试
-- **产物自动归档**：截图 / 视频 / Trace / 阶段日志 自动上传 MinIO · 统一下载 / 分享链接
-- **结果解析**：Playwright JSON reporter → 自动入库为结构化用例结果
-- **任务状态机**：QUEUED → RUNNING → SUCCESS/FAILED/CANCELED，含 PREPARING / INSTALLING / TESTING / ARCHIVING 阶段日志
-- **巡页巡检**：入口页 + 补充入口快照 → 前置解析 → LLM 规划用例 → 覆盖率补全 → 风险审批（含补充入口写前置门控）→ 用例执行 → 视觉/规则判定；支持补充入口、定时巡检、Token/时长预算、降级与 90 天证据保留
-- **巡页模型配置**：OpenAI 兼容模型接入（Base URL / API Key 加密 / 视觉 / 工具调用 / JSON 输出能力），解析 / 规划 / 补全 / 判定四类模型独立选择
-- **巡页任务详情**：按 Run 分组的用例录屏、步骤截图、控制台与 DOM 证据；模型日志（规划 / 覆盖率 / 前置解析 / 判定原始上下文与输出，仅超级管理员可见）
+- **仓库管理**：Git 地址仅允许 `https://` / `ssh://` / `git@host:path`，拒绝本机与内网地址，https 地址禁止内嵌用户名或 token；凭据支持公开 / HTTPS Token / SSH Deploy Key，AES-256-GCM 加密存储（加密密钥未配置时直接拒绝保存）；可配置安装命令、执行命令模板与测试根目录，默认结果索引 `test-results/.playwright-results.json`、产物目录 `.playwright-artifacts`；支持启用 / 停用与一键复制，删除会级联清理其下场景与任务数据
+- **场景配置**：关联仓库（分支固定取仓库默认分支）+ 用例路径 / 目录 + 浏览器（chromium / firefox / webkit）+ 环境参数 JSON + 可视化定时（每天 / 每周多选 / 每月 / 自定义，自动生成 6 段 Cron）；调度线程每 60 秒扫描到期场景，租约 + 事件唯一键保证幂等，同一场景同时只允许一个执行中任务
+- **Docker Runner**：短生命周期容器执行任务，隔离测试依赖，限制内存 2GB / 2 CPU / bridge 网络；clone 使用 `--depth 1 --single-branch`，网络抖动自动重试 3 次（指数退避），认证与分支错误立即失败
+- **任务编排**：手动触发 · 定时触发 · 任务取消（协作式标记 + 轮询）· 重新执行；执行线程池核心 2 / 最大 4 / 队列 50，队列满直接失败并归因「系统繁忙」；同一场景重复触发会被拒绝
+- **阶段与状态机**：阶段 `QUEUED → PREPARING → INSTALLING → TESTING → ARCHIVING → FINISHED`；状态 `QUEUED / RUNNING / SUCCESS / FAILED / TIMEOUT / CANCELED`（已提交取消但未结束时显示「取消中」）；安装超时 600s、测试超时 1800s；服务重启时把遗留 RUNNING 收敛为 FAILED / CANCELED，QUEUED 且未取消的任务自动重新派发
+- **产物归档**：截图 / 视频 / Trace / 阶段日志自动上传 MinIO，单产物 100MB、单任务总量 1GB、测试日志 200MB 上限；下载走平台接口并校验空间成员身份；保留期默认不清理（可配置天数）
+- **结果解析**：Playwright JSON reporter → 自动入库为结构化用例结果，支持按全部 / 失败 / 通过 / 跳过筛选，Trace 可经签名分享链接在 trace.playwright.dev 打开
+- **巡页巡检**：入口页 + 补充入口（前置操作型 / 起始地址型）→ 前置解析 → LLM 规划用例 → 覆盖率补全 → 风险审批（允许写操作 / 允许破坏性操作）→ 用例执行 → 视觉判定；未授权的写 / 破坏性步骤由步骤守卫标记「已拦截」，未授权的同源变更请求由网络护栏阻断；时长预算 1~60 分钟（默认 20），模型环节异常时标记降级并退回 DOM / 控制台规则；并发 10、排队 100，证据保留 90 天
+- **巡页模型与提示词**：OpenAI 兼容模型接入（Base URL / API Key 加密 / 视觉 · 工具调用 · JSON 输出能力 / temperature），解析 / 规划 / 补全 / 判定四类模型独立选择（解析与补全可留空回退规划）；「提示词」页签仅超级管理员可见，可按四类分别覆盖系统提示词并一键恢复内置默认；模型调用最多 2 次尝试（仅网络类失败重试），图片长边压缩至 1568
+- **巡页任务详情**：按 Run 分组（主入口 + 补充入口）的用例录屏、步骤截图、控制台与 DOM 证据；统计卡片（用例通过 / 元素覆盖 / 失败用例 / LLM Token / 保留至）、失败与降级时的解决建议、模型快照；模型日志（规划 / 覆盖率 / 前置解析 / 判定的原始上下文与输出，仅超级管理员可见）
 
 ### 🤖 知知（AI 智能助手）
 
-- **ReAct 循环推理**：Spring AI Alibaba Agent · 思考 → 调用工具 → 观察 → 回答（最多 20 次模型调用熔断）
+- **ReAct 循环推理**：Spring AI Alibaba Agent · 思考 → 调用工具 → 观察 → 回答，单次会话最多 20 次模型调用熔断
 - **结构化输出**：sections-only（heading / paragraph / list / code / quote / table 六种块）· 省 40-50% Token
-- **内置工具集**：TaskTool / SceneTool / RepositoryTool / LogPreprocessingTool
-- **Skills 按需加载**：启动时只扫 frontmatter 生成索引，LLM 判断需要时才加载正文（error-analysis / business-knowledge）
-- **上下文压缩**：Smart 压缩（LLM 摘要优先，30s 超时 → 规则提取回退）+ Aggressive 压缩
-- **全链路 Trace**：Langfuse · 21 个阶段结构化日志 · AOP 拦截真实 Token 用量 · 支持上游 `traceparent` 继承（trace-id 与 Langfuse 双向绑定）· 在「模型评测 → 在线监控」统一查看
+- **内置工具集**：TaskTool / SceneTool / RepositoryTool / LogPreprocessingTool / LoadSkillContentTool / LoadSkillDocumentTool（6 个工具、8 个方法，均为只读查询与日志分析）
+- **Skills 按需加载**：启动时只扫 frontmatter 生成索引（business-knowledge / error-analysis），LLM 判断需要时才加载正文或子文档
+- **上下文压缩**：预估 Token 超过上限 8000 的 80% 或消息数超过 50 时触发，保留最近 3 条原文并摘要更早消息（优先 LLM 摘要，30s 超时回退规则摘要）；仍超上限改为激进压缩
+- **额度与输入安全**：单用户每日 50 次（Redis 按用户 + 自然日计数，Redis 异常时放行）· 全局并发 4（排队最多 5 秒）· 单次输入上限 10000 字符，命中越狱 / 指令覆盖等模式直接拦截
+- **全链路 Trace**：对话阶段与模型 / 工具调用 Observation 异步写入 Langfuse（队列上限 2000，满则静默丢弃；URL 凭据与 token 自动脱敏）· 支持上游 `traceparent` 继承并回写 `X-Trace-Id` · 在「模型评测 → 在线监控」统一查看
 - **故障排查**：「帮我分析任务 123 为什么失败了」→ 自动调 TaskTool + LogPreprocessingTool → 输出结构化故障详情
-- **SSE 流式**：meta + chunk + complete 事件 · 打字机效果 + fade-in 动画
+- **SSE 流式**：meta / chunk / complete / error 四类事件 · 打字机效果 + fade-in 动画 · 会话缓存 30 分钟
 
 ### 📊 大模型评测
 
-- **Prompt 托管中心**：Agent 通过平台 API 拉取当前 ACTIVE 版本（ETag 缓存 · P95 ≤ 10ms），Langfuse Trace 自动关联
-- **通用被评目标**：LLM API · HTTP Agent · 平台内置 Agent，适配器模式统一接口
-- **离线评测**：固定评测集批量跑批 · 多评分器叠加（精确匹配 / 规则匹配 / 关键词 / JSON Schema / LLM-as-Judge / Trace 快照）
-- **在线评测**：Langfuse 自动采集所有真实生产请求 → 基于 Trace 配置策略 + 自动评分 + 监控聚合（P50/P95 延迟 / Token / 自动评分分布）
-- **A/B 实验**：同一份 Prompt 的不同版本对比 · 跨 Target 对比 · 配对设计并行执行 · 提示词版本强制注入 · 配对 t 检验（t 值 / p 值 / 95% 置信区间 / 效应量）显著性分析
-- **多租户并发**：双层并发限流 + per-Target 共享隔离 + 扫描抖动 + 三层 Judge 预算墙（日预算 → space 预算 → 分钟级 rateLimit）
-- **内置评测集**：MMLU / HumanEval / GSM8K / TruthfulQA 随平台启动自动同步，作为只读基线
+- **Prompt 托管中心**：版本状态 `DRAFT / ACTIVE / DEPRECATED` 可任意互转，同一 `promptKey` 同一时间只允许一个 `ACTIVE`（激活新版自动废弃旧版）；类型分系统 / 评审 / 抽取 / 自定义；Agent 通过 Pull API 拉取当前 ACTIVE 版本（ETag + Caffeine 缓存，命中返回 304）
+- **通用被评目标**：LLM API · HTTP Agent · 平台内置 Agent，适配器模式统一接口；内置 Agent 仅超级管理员可见与操作；外部 Agent 未配置离线 Endpoint 时只能参与在线评测，其 Endpoint 走 SSRF 校验；支持单样本超时（默认 120s）、失败重试（默认 2 次）、标签与在线 Trace 密钥（可轮换，轮换后旧密钥立即失效）
+- **评测集**：内置 6 个只读基线（GSM8K / MMLU / HumanEval / C-Eval / TruthfulQA / MBPP），每集预置 100 条示例样本，官方全集每天 03:00 自动同步（失败下次启动重试）；JSONL 导入（必填 `input`，可选 `golden_answer` / `keywords` / `reference_context` / `metadata`，单文件 50MB，导入会先清空该评测集现有样本）；支持评测集级「推荐评估器」，启动离线评测时自动带入
+- **离线评测**：固定评测集批量跑批 · 状态 `PENDING / RUNNING / COMPLETED / FAILED / CANCELLED` · 支持终止与重跑（重跑覆盖原运行并清除上次样本结果）· 并发数 1~16（默认 2）· 空间级护栏 3 条 + per-Target 护栏 2 条 · 相同配置 60 秒内幂等拦截
+- **评分器**：规则匹配（含关键词）/ 精确匹配 / JSON Schema / LLM-as-Judge / Trace 断言 / Trace 快照，按权重加权；未配置评分器时只记录输出、不产生评分
+- **Judge 预算护栏**：全局日预算（默认 500 万）+ 策略分钟级限流（60 次/分）双层；超限或 LLM 调用失败自动降级为规则匹配
+- **在线评测**：Langfuse 自动采集真实生产请求 → 按策略扫描（间隔默认 5 分钟、回看默认 24 小时、单次上限 20、扫描抖动 ±20%）→ 自动评分并回写 Langfuse `online_weighted` · 评分留痕存 `eval_online_scoring`（策略 + Trace 唯一，已评过自动跳过）· 低分 Trace 标记 `low_score`
+- **在线监控**：Trace 浏览器支持按类别筛选（在线 / 离线 / 内部 Agent，内部 Agent 仅超级管理员可见）· 聚合延迟 P50 / P95 / P99、Token 输入输出、请求数与自动评分分布 · Trace 保留 90 天（每天 02:30 清理）
+- **A/B 实验**：1 个对照组 + 最多 4 个实验组 · 配对设计（用例串行推进、单条用例内各变体并行，并行度 6）· 单空间同时最多 2 条实验 · 提示词版本强制注入（LLM API 用模板消息；HTTP Agent 注入 `{{system_prompt}}` 与 `X-Eval-Prompt-Key` / `X-Eval-Prompt-Version` / `X-Eval-Prompt-Override` 头；内置 Agent 拒绝注入）· 配对 t 检验（t 值 / p 值 / 95% 置信区间 / 效应量 dz，α = 0.05，配对样本 < 2 条不检验）· 状态 `DRAFT / RUNNING / PAUSED / COMPLETED / FAILED`，支持终止与重跑，服务重启时把遗留 RUNNING 回收为 PAUSED · Trace 打上 `ab_experiment_id` / `ab_group` / `ab_variant` / `prompt_version_id` 等标签
 
 ### 🏗️ 平台基础设施
 
-- **RBAC 三角色**：Space 内 ADMIN / OPERATOR / VIEWER；平台级超级管理员可跨空间进入、编辑与删除
+- **RBAC 三角色**：Space 内 ADMIN / OPERATOR / VIEWER；平台级超级管理员可跨空间进入、编辑与删除（视为该空间 ADMIN）
 - **多租户隔离**：所有业务数据通过 `space_id` 关联，后端强制校验
-- **审批流程**：自助注册（超管可在界面开关，数据库持久化）→ 自动创建默认 Space → 申请加入 → Space ADMIN 审批
-- **平台运维**：超管专属用户管理（查看 / 编辑 / 重置密码 / 删除），注册开关即时生效
-- **安全基线**：RSA 公钥加密密码传输 · BCrypt 加盐哈希 · AES-256-GCM 凭据加密 · Cookie HttpOnly + SameSite
-- **审计日志**：PlatformAuditLog 操作可追溯
+- **审批流程**：自助注册（开关持久化在 `platform_setting.registration_enabled`，超管可在界面即时开关）→ 设置昵称时自动创建个人空间 → 申请加入 → Space ADMIN 审批
+- **账号安全**：密码 RSA 公钥加密传输 + BCrypt 加盐哈希 · 昵称全平台唯一（≤ 10 字符）· 头像 PNG / JPG / WEBP ≤ 2MB · 会话 Cookie `HttpOnly`（存 `user_session`，14 天滑动过期）
+- **凭据加密**：仓库私有凭据 AES-256-GCM 加密存储，接口不回传明文
+- **平台运维**：超管专属用户管理（查看 / 编辑 / 重置密码（会清空该用户全部会话）/ 删除），注册开关即时生效
+- **审计日志**：超管用户管理、注册开关、调度事件管理等操作落库可追溯
+- **详情缓存三防**：空值占位防穿透 · Redis 分布式锁 + 进程内对象锁防击穿 · TTL 抖动防雪崩
 
 ---
 
@@ -95,9 +100,9 @@ flowchart TD
 | **详情缓存三防**（穿透 / 击穿 / 雪崩）| 空值缓存 + 互斥锁 + TTL 抖动 |
 | **Flyway + MyBatis 注解 Mapper**（不用 JPA）| SQL 可控 · 任务状态和分页查询更透明 · 纯注解避免 XML 分散 |
 | **sections-only 输出**（不派 response）| LLM 只输出结构化 JSON，后端派生纯文本 · 省 40-50% Token · 避免双写不一致 |
-| **Agent Trace 存 Langfuse**（统一在线监控查看）| 无需自建存储 · 与评测 Trace 同源 · 保留策略由 Langfuse 项目配置决定 |
+| **Agent Trace 存 Langfuse**（统一在线监控查看）| 无需自建存储 · 与评测 Trace 同源 · 平台按 90 天保留策略每天 02:30 定时清理 |
 | **Prompt 托管中心 API 拉取**（不硬编码）| 版本可回滚 · Langfuse Trace 自动关联 Prompt 版本 · A/B 实验强制注入 |
-| **巡页预算 + 降级**（不追求一次跑完）| 时长 / Token 双预算 + 风险审批；模型不可用时退回 DOM/控制台规则，避免阻断巡检 |
+| **巡页预算 + 降级**（不追求一次跑完）| 时长预算（1~60 分钟，默认 20）+ 风险审批；模型环节异常时标记降级并退回 DOM/控制台规则，避免阻断巡检 |
 
 ---
 
