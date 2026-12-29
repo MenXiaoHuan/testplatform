@@ -55,6 +55,43 @@ public interface EvalAbExperimentMapper {
     @Update("update eval_ab_experiment set status = #{status}, updated_at = current_timestamp where id = #{id}")
     int updateStatus(@Param("id") Long id, @Param("status") String status);
 
+    /** 编辑实验配置（仅非 RUNNING 状态可改，由 Service 校验）。 */
+    @Update("""
+            update eval_ab_experiment
+            set name = #{name}, hypothesis = #{hypothesis},
+                control_target_id = #{controlTargetId}, control_prompt_version_id = #{controlPromptVersionId},
+                treatment_target_ids = #{treatmentTargetIds}, treatment_prompt_version_ids = #{treatmentPromptVersionIds},
+                traffic_percentage = #{trafficPercentage}, core_metrics = #{coreMetrics}, dataset_id = #{datasetId},
+                updated_at = current_timestamp
+            where id = #{id} and space_id = #{spaceId}
+            """)
+    int updateConfig(EvalAbExperimentEntity entity);
+
+    /** 启动/重跑：进入 RUNNING 并刷新开始时间、清空结束时间。 */
+    @Update("""
+            update eval_ab_experiment
+            set status = 'RUNNING', started_at = current_timestamp, finished_at = null, updated_at = current_timestamp
+            where id = #{id} and space_id = #{spaceId} and status <> 'RUNNING'
+            """)
+    int markRunning(@Param("id") Long id, @Param("spaceId") Long spaceId);
+
+    /** C15 同源护栏：统计空间内正在执行的实验数。 */
+    @Select("select count(*) from eval_ab_experiment where space_id = #{spaceId} and status = 'RUNNING'")
+    long countRunningBySpace(Long spaceId);
+
+    @Select("select count(*) from eval_ab_experiment where space_id = #{spaceId} and name = #{name}")
+    int countBySpaceAndName(@Param("spaceId") Long spaceId, @Param("name") String name);
+
+    /** 按状态查询（用于重启后回收孤儿实验）。 */
+    @Select("""
+            select id, space_id, name, hypothesis, status, control_target_id, control_prompt_version_id,
+                   treatment_target_ids, treatment_prompt_version_ids, traffic_percentage, core_metrics, dataset_id,
+                   started_at, finished_at, created_at, updated_at
+            from eval_ab_experiment where status = #{status}
+            """)
+    @ResultMap("AbExperimentResultMap")
+    List<EvalAbExperimentEntity> listByStatus(String status);
+
     @Update("""
             update eval_ab_experiment set status = #{status}, finished_at = current_timestamp, updated_at = current_timestamp where id = #{id}
             """)

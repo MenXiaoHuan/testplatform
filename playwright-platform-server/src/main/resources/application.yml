@@ -179,6 +179,11 @@ platform:
       judge-max-retries: ${PLATFORM_EVAL_OFFLINE_JUDGE_RETRIES:2}
       max-running-per-space: ${PLATFORM_EVAL_OFFLINE_MAX_SPACE_RUNS:3}
       max-target-concurrent-runs: ${PLATFORM_EVAL_OFFLINE_MAX_TARGET_RUNS:2}
+    abtest:
+      # 单空间同时执行的 A/B 实验上限
+      max-running-per-space: ${PLATFORM_EVAL_ABTEST_MAX_SPACE_RUNS:2}
+      # 单条用例内对照组与实验组的并行度
+      variant-parallelism: ${PLATFORM_EVAL_ABTEST_VARIANT_PARALLELISM:6}
     online:
       langfuse-gatekeeper-max-concurrent: ${PLATFORM_EVAL_ONLINE_GATE_MAX:8}
       langfuse-query-cache-ttl-seconds: ${PLATFORM_EVAL_ONLINE_GATE_TTL:60}

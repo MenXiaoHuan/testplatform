@@ -82,6 +82,11 @@ const router = createRouter({
       meta: { title: '离线运行', requiresAuth: true },
     },
     {
+      path: '/spaces/:spaceId/evaluation/ab-tests',
+      component: () => import('../views/evaluation/AbExperimentListView.vue'),
+      meta: { title: 'A/B 实验', requiresAuth: true },
+    },
+    {
       path: '/spaces/:spaceId/evaluation/monitor',
       component: () => import('../views/evaluation/OnlineMonitorView.vue'),
       meta: { title: '在线监控', requiresAuth: true },

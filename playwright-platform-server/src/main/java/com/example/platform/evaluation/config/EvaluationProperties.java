@@ -10,11 +10,24 @@ public class EvaluationProperties {
     private Online online = new Online();
     private Judge judge = new Judge();
     private Prompt prompt = new Prompt();
+    private Abtest abtest = new Abtest();
 
     public Offline getOffline() { return offline; }
     public Online getOnline() { return online; }
     public Judge getJudge() { return judge; }
     public Prompt getPrompt() { return prompt; }
+    public Abtest getAbtest() { return abtest; }
+
+    /** A/B 实验并发护栏。 */
+    public static class Abtest {
+        private int maxRunningPerSpace = 2;
+        private int variantParallelism = 6;
+
+        public int getMaxRunningPerSpace() { return maxRunningPerSpace; }
+        public void setMaxRunningPerSpace(int v) { this.maxRunningPerSpace = v; }
+        public int getVariantParallelism() { return variantParallelism; }
+        public void setVariantParallelism(int v) { this.variantParallelism = v; }
+    }
 
     public static class Offline {
         private int maxConcurrent = 4;

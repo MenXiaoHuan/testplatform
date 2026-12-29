@@ -10,7 +10,7 @@ dist-ssr/
 playwright-platform-web/coverage/
 
 # Java / backend
-target/
+/target/
 .mvn/
 playwright-platform-server/target/
 

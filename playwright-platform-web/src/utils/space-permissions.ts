@@ -19,7 +19,7 @@ function isAdminRole(role: SpaceRole | null) {
  *
  * 分组结构：
  *   UI 自动化  → 仓库管理 / 场景管理 / 巡页
- *   模型评测   → Agent 管理 / Prompt 管理 / 评测集管理 / 离线任务 / 在线监控
+ *   模型评测   → Agent 管理 / Prompt 管理 / 评测集管理 / 离线任务 / A/B 实验 / 在线监控
  *   平台运维   → 空间审批(Admin) / 用户管理(超管)
  */
 export function getSpaceMenuGroups(
@@ -43,6 +43,7 @@ export function getSpaceMenuGroups(
         { index: `/spaces/${spaceId}/evaluation/prompts`,  label: 'Prompt 管理' },
         { index: `/spaces/${spaceId}/evaluation/datasets`, label: '评测集管理' },
         { index: `/spaces/${spaceId}/evaluation/runs`,     label: '离线任务' },
+        { index: `/spaces/${spaceId}/evaluation/ab-tests`, label: 'A/B 实验' },
         { index: `/spaces/${spaceId}/evaluation/monitor`,  label: '在线监控' },
       ],
     },
@@ -85,6 +86,7 @@ export function getActiveSpaceMenuIndex(path: string, groups: SpaceMenuGroup[]):
     '/evaluation/datasets',
     '/evaluation/prompts',
     '/evaluation/runs',
+    '/evaluation/ab-tests',
     '/evaluation/monitor',
   ]
   for (const sub of evalSubPaths) {
